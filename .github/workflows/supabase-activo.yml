@@ -1,14 +1,20 @@
-# Supabase pausa los proyectos gratis tras 7 días sin uso; esto lo mantiene activo.
+# Supabase pausa los proyectos gratis tras 7 días sin uso de la base de datos; esto lo mantiene activo.
+# Corre todos los días: escribe un latido y lee las tablas (mercado_latido). Si esa función aún no existe
+# en el servidor, usa el ping viejo. Si Supabase no responde (proyecto pausado), el job falla y GitHub avisa por correo.
 name: Mantener Supabase activo
 on:
   schedule:
-    - cron: '0 13 * * 1,4'   # lunes y jueves
+    - cron: '17 13 * * *'   # todos los días, 8:17 a. m. hora Colombia
   workflow_dispatch:
 jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          curl -fsS -X POST "https://ycyurqnghgpdpqeuxtke.supabase.co/rest/v1/rpc/mercado_ping" \
-            -H "apikey: sb_publishable_-313rz240qB2ie2Kgv3UlQ_tPW_NkIu" \
-            -H "Content-Type: application/json" -d '{}'
+          URL="https://ycyurqnghgpdpqeuxtke.supabase.co/rest/v1/rpc"
+          KEY="sb_publishable_-313rz240qB2ie2Kgv3UlQ_tPW_NkIu"
+          llamar() {
+            curl -fsS --retry 3 --retry-delay 20 -X POST "$URL/$1" \
+              -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}'
+          }
+          llamar mercado_latido || llamar mercado_ping

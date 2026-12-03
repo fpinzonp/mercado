@@ -62,6 +62,21 @@ create policy "fotos del dueño" on storage.objects for all to authenticated
   using (bucket_id = 'fotos' and (storage.foldername(name))[1] = (select auth.uid())::text)
   with check (bucket_id = 'fotos' and (storage.foldername(name))[1] = (select auth.uid())::text);
 
--- Para que el proyecto gratis no se pause por inactividad: GitHub lo "toca" dos veces por semana.
+-- Para que el proyecto gratis no se pause por inactividad: GitHub lo "toca" todos los días.
 create or replace function public.mercado_ping() returns integer language sql stable as $$ select 1 $$;
 grant execute on function public.mercado_ping() to anon, authenticated;
+
+-- Latido: un "select 1" puede no contar como uso; esto escribe una fila y lee las tablas reales.
+-- La tabla no es visible para nadie desde la app; solo la función la toca.
+create table if not exists public.mercado_latido (id int primary key, en timestamptz not null, veces bigint not null default 0);
+alter table public.mercado_latido enable row level security;
+revoke all on public.mercado_latido from anon, authenticated;
+
+create or replace function public.mercado_latido() returns bigint
+language sql volatile security definer set search_path = public as $$
+  insert into public.mercado_latido (id, en, veces) values (1, now(), 1)
+    on conflict (id) do update set en = now(), veces = mercado_latido.veces + 1;
+  select (select count(*) from public.productos) + (select count(*) from public.ofertas);
+$$;
+revoke all on function public.mercado_latido() from public;
+grant execute on function public.mercado_latido() to anon, authenticated;
