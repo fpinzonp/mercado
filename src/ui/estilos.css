@@ -158,6 +158,16 @@ body[data-vista='bienvenida'] .barra { display: none; }
 .vacio { text-align: center; padding: 32px 8px; }
 .acciones-lista { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
 .acciones-lista .boton { margin: 0; }
+/* Lista: "Nueva lista" junto al título; "Agregar" pegado abajo, encima de la barra de navegación.
+   sticky (no fixed): al llegar al final ocupa su propio lugar, así nunca tapa el último producto. */
+.cabeza-lista { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.cabeza-lista .boton-texto { flex: none; }
+.agregar-fijo {
+  position: sticky; bottom: calc(56px + env(safe-area-inset-bottom)); z-index: 4;
+  background: var(--fondo); padding: 10px 0; margin-top: 8px; border-top: 1px solid var(--linea);
+}
+.agregar-fijo .boton { margin: 0; }
+body[data-vista='lista'] .toast { bottom: calc(136px + env(safe-area-inset-bottom)); }
 
 /* ——— Agregar ——— */
 .resultados { list-style: none; padding: 0; margin: 0 0 16px; }

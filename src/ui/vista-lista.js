@@ -78,15 +78,20 @@ export async function pintarLista(raiz, ctx) {
     ));
   }
 
-  raiz.append(h('h1', {}, 'Lista de mercado'));
-
   if (!e.items.length) {
+    raiz.append(h('h1', {}, 'Lista de mercado'));
     raiz.append(h('div', { class: 'vacio' },
       h('p', {}, 'Tu lista está vacía. Agrega lo que necesitas comprar; solo hace falta el nombre.'),
       h('button', { class: 'boton', onclick: () => ctx.ir('#/agregar') }, 'Agregar producto'),
     ));
     return;
   }
+
+  // "Nueva lista" se usa poco: arriba, junto al título, como texto (pide confirmación en una hoja).
+  raiz.append(h('div', { class: 'cabeza-lista' },
+    h('h1', {}, 'Lista de mercado'),
+    h('button', { class: 'boton-texto', onclick: () => preguntarNuevaLista(repo, repintar) }, 'Nueva lista'),
+  ));
 
   const comparaciones = new Map(e.items.map((it) => [it.id, compararItem(it, e.ofertasPorProducto.get(it.productoId), hoy)]));
   const conPrecio = e.items.filter((it) => comparaciones.get(it.id).filas.length);
@@ -146,9 +151,9 @@ export async function pintarLista(raiz, ctx) {
     );
   })));
 
-  raiz.append(h('div', { class: 'acciones-lista' },
+  // "Agregar" siempre al alcance del pulgar: pegado encima de la barra inferior mientras se baja por la lista.
+  raiz.append(h('div', { class: 'agregar-fijo' },
     h('button', { class: 'boton', onclick: () => ctx.ir('#/agregar') }, 'Agregar producto'),
-    h('button', { class: 'boton secundario', onclick: () => preguntarNuevaLista(repo, repintar) }, 'Nueva lista'),
   ));
 }
 
