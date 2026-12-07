@@ -1,12 +1,14 @@
 import { h, limpiar, campo } from './dom.js';
 import { cargarEstado } from './estado.js';
 import { leerProducto as leerProductoReal, leerTag as leerTagReal } from '../ia/leer.js';
-import { reducirImagen as reducirReal } from '../img/reducir.js';
+import { reducirImagen as reducirReal, LADO_LECTURA, CALIDAD_LECTURA } from '../img/reducir.js';
 import { normalizarLectura } from '../logica/tamano.js';
 import { parsePrecio, parseTamano, tipoDeUnidad, formatoCOP } from '../logica/unidades.js';
 import { descuentoVigente } from '../logica/comparar.js';
 import { formatoDiaMes } from '../logica/fechas.js';
 import { normalizarNombre } from '../logica/nombres.js';
+
+const COMO_TOMAR = 'Acércate para que el tag llene la foto, con buena luz y sin reflejos.';
 
 const sinSigno = (n) => formatoCOP(n).slice(1);
 const NOMBRE_TIPO = { g: 'gramos', ml: 'mililitros', unidad: 'unidades' };
@@ -46,6 +48,12 @@ export async function pintarPrecio(raiz, ctx, params = []) {
   const inputTag = h('input', { type: 'file', accept: 'image/*', id: 'foto-tag', class: 'oculto' });
   const previa = h('img', { class: 'foto-previa', alt: 'Foto del producto', hidden: true });
   const estadoLectura = h('p', { class: 'leyendo', role: 'status' });
+  // Resultado de leer una foto: visible y, si algo salió mal, resaltado y a la vista.
+  const avisar = (texto, alerta = false) => {
+    estadoLectura.textContent = texto;
+    estadoLectura.classList.toggle('alerta', alerta);
+    if (texto) estadoLectura.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+  };
   const palabras = h('div', { class: 'palabras' });
 
   // Tipo de medida: se define aquí. Queda fijo si ya hay precios en otros mercados (para que se puedan comparar).
@@ -194,12 +202,12 @@ export async function pintarPrecio(raiz, ctx, params = []) {
   inputTag.addEventListener('change', async () => {
     const file = inputTag.files?.[0];
     if (!file) return;
-    estadoLectura.textContent = 'Leyendo el precio…';
+    avisar('Leyendo el precio…');
     try {
-      const blob = await reducirImagen(file);
+      const blob = await reducirImagen(file, LADO_LECTURA, CALIDAD_LECTURA);
       const r = await leerTag(blob, { token: await tokenIA(), hoy });
-      if (r.fuente === 'manual') {
-        estadoLectura.textContent = r.aviso ?? 'No pude leer el tag; escribe el precio.';
+      if (r.fuente === 'manual' || !(r.nombre || r.precioNormal || r.precioDescuento || r.porcentaje || r.tamano)) {
+        avisar([r.aviso, `No pude leer datos en la foto. ${COMO_TOMAR} O escribe los datos a mano.`].filter(Boolean).join(' '), true);
         return;
       }
       // Una sola foto del tag: también el nombre, si todavía no hay uno.
@@ -231,13 +239,13 @@ export async function pintarPrecio(raiz, ctx, params = []) {
         !tamano.input.value && 'tamaño',
         !nombre.input.value && 'nombre (toma la foto del producto o escríbelo)',
       ].filter(Boolean);
-      estadoLectura.textContent = [
+      avisar([
         r.aviso,
-        'Revisa lo que leí del precio y corrige si hace falta.',
+        `${r.fuente === 'gemini' ? 'Leído con IA' : 'Leído con el teléfono'}: revisa y corrige si hace falta.`,
         falta.length ? `Falta: ${falta.join(', ')}.` : '',
-      ].filter(Boolean).join(' ');
+      ].filter(Boolean).join(' '), Boolean(r.aviso));
     } catch {
-      estadoLectura.textContent = 'No pude procesar la foto del precio; escríbelo a mano.';
+      avisar('No pude procesar la foto del precio; escríbelo a mano.', true);
     }
     inputTag.value = '';
   });
@@ -248,16 +256,17 @@ export async function pintarPrecio(raiz, ctx, params = []) {
     palabras.replaceChildren();
     editado.nombre = false;
     editado.tamano = false;
-    estadoLectura.textContent = 'Leyendo etiqueta…';
+    avisar('Leyendo etiqueta…');
     try {
+      const grande = await reducirImagen(file, LADO_LECTURA, CALIDAD_LECTURA);
       foto = await reducirImagen(file);
       if (typeof URL.createObjectURL === 'function') {
         previa.src = URL.createObjectURL(foto);
         previa.hidden = false;
       }
       const token = await tokenIA();
-      const r = await leerProducto(foto, { token });
-      estadoLectura.textContent = r.aviso ?? (r.fuente === 'gemini' ? 'Revisa lo que leí y corrige si hace falta.' : '');
+      const r = await leerProducto(grande, { token });
+      avisar(r.aviso ?? (r.fuente === 'gemini' ? 'Leído con IA: revisa y corrige si hace falta.' : ''), Boolean(r.aviso));
       // Si el tipo no está fijo, la unidad leída en el empaque lo propone; si no trae unidad, se usa el marcado.
       const fijo = bloqueado();
       const lectura = normalizarLectura(r, fijo ? tipo : (tipoDeUnidad(r.unidad) || tipoMarcado()));
@@ -270,7 +279,7 @@ export async function pintarPrecio(raiz, ctx, params = []) {
         } else if (r.fuente === 'gemini') tamano.input.value = '';
       }
       if (r.fuente === 'ocr') {
-        if (!r.aviso) estadoLectura.textContent = 'Toca las palabras del nombre en orden.';
+        if (!r.aviso) avisar('Leído con el teléfono: toca las palabras del nombre en orden.');
         let primera = !editado.nombre;
         for (const p of r.palabras ?? []) {
           palabras.append(h('button', {
@@ -287,7 +296,7 @@ export async function pintarPrecio(raiz, ctx, params = []) {
         }
       }
     } catch {
-      estadoLectura.textContent = 'No pude procesar la foto; escribe los datos a mano.';
+      avisar('No pude procesar la foto; escribe los datos a mano.', true);
     }
     inputFoto.value = '';
   });
@@ -302,7 +311,7 @@ export async function pintarPrecio(raiz, ctx, params = []) {
       h('label', { class: 'boton secundario', for: 'foto' }, 'Foto del producto'),
     ),
     inputFoto, inputTag,
-    h('p', { class: 'ayuda' }, 'Con la foto del tag basta: lee nombre, tamaño, precio y promoción. La del producto sirve si el tag no trae el nombre. Puedes tomarlas o elegirlas de tu galería.'),
+    h('p', { class: 'ayuda' }, `Con la foto del tag basta: lee nombre, tamaño, precio y promoción. ${COMO_TOMAR} La del producto sirve si el tag no trae el nombre. Puedes tomarlas o elegirlas de tu galería.`),
     previa, estadoLectura, palabras,
     nombre.nodo, selectorTipo, notaTipo, tipoError, tamano.nodo, precio.nodo,
     h('label', { class: 'interruptor', for: 'tiene-descuento' }, tieneDesc, 'Tiene descuento'),

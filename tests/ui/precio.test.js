@@ -224,7 +224,7 @@ test('la foto del tag llena precio, descuento, vigencia y tamaño', async () => 
   expect(raiz.querySelector('#hasta').value).toBe('2026-11-30');
   expect(raiz.querySelector('#tamano').value).toBe('900');
   expect(raiz.querySelector('input[name=tipo]:checked').value).toBe('ml');
-  expect(raiz.textContent).toContain('Revisa lo que leí');
+  expect(raiz.textContent).toContain('Leído con IA: revisa');
   escribir(raiz, '#nombre', 'Aceite Girasol');
   enviar(raiz);
   await vi.waitFor(() => expect(ctx.ir).toHaveBeenCalled());
@@ -243,7 +243,7 @@ test('la foto del tag no pisa el precio que ya escribí ni el tamaño guardado',
   const { raiz } = await conTag({ precioNormal: 12900, tamano: 1000, unidad: 'ml' }, { conOferta: true });
   escribir(raiz, '#precio', '10.500');
   await fotoTag(raiz);
-  await vi.waitFor(() => expect(raiz.textContent).toContain('Revisa lo que leí'));
+  await vi.waitFor(() => expect(raiz.textContent).toContain('Leído con IA: revisa'));
   expect(raiz.querySelector('#precio').value).toBe('10.500');
   expect(raiz.querySelector('#tamano').value).toBe('900');
 });

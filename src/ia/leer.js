@@ -9,7 +9,11 @@ const AVISOS = {
   no_configurado: 'La lectura con IA todavía no está activada en el servidor; usé la lectura del teléfono.',
   sin_sesion: 'La lectura con IA no aceptó tu sesión (revisa en Supabase la función leer-foto: apaga «Verify JWT»); usé la lectura del teléfono.',
   respuesta_invalida: 'La IA no entendió la foto; usé la lectura del teléfono.',
+  demora: 'La IA se demoró demasiado en responder; usé la lectura del teléfono. Inténtalo de nuevo en un rato.',
+  sin_red: 'No hay conexión para usar la IA; usé la lectura del teléfono.',
 };
+const SIN_DATOS = 'La IA no encontró datos en la foto; probé con la lectura del teléfono.';
+const algoLeido = (r) => Boolean(r.nombre || r.precioNormal || r.precioDescuento || r.porcentaje || r.tamano);
 const avisoDe = (e) => {
   if (e?.codigo === 'respuesta_invalida' && / 50[03]$/.test(e.message)) {
     return 'Gemini está saturado en este momento; usé la lectura del teléfono. Inténtalo de nuevo en un rato.';
@@ -55,7 +59,9 @@ export async function leerTag(blob, { token, hoy = hoyLocal() } = {}, deps = {})
 
   let aviso;
   try {
-    return { fuente: 'gemini', ...normalizarTag(await gemini(blob, { token }), hoy) };
+    const r = normalizarTag(await gemini(blob, { token }), hoy);
+    if (algoLeido(r)) return { fuente: 'gemini', ...r };
+    aviso = SIN_DATOS;
   } catch (e) {
     aviso = avisoDe(e);
   }

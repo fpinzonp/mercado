@@ -231,3 +231,6 @@ details.otros summary { font-weight: 700; min-height: 48px; display: flex; align
 .res-nombre { font-weight: 600; }
 .res-mejor, .res-ultima { font-size: 14px; font-weight: 400; color: var(--tinta-suave); }
 .res-mejor.promo { color: var(--promo); }
+/* Resultado de leer una foto: si algo salió mal, que se note */
+.leyendo:empty { display: none; }
+.leyendo.alerta { color: var(--tinta); background: var(--superficie); border-left: 4px solid var(--promo); padding: 10px 12px; border-radius: var(--radio); }

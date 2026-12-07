@@ -6,7 +6,7 @@ import { SUPABASE_URL, SUPABASE_CLAVE } from '../datos/config.js';
  * el teléfono solo manda la foto con la sesión del usuario.
  */
 export class ErrorIA extends Error {
-  /** @param {'sin_sesion'|'sin_red'|'limite'|'no_configurado'|'respuesta_invalida'} codigo */
+  /** @param {'sin_sesion'|'sin_red'|'demora'|'limite'|'no_configurado'|'respuesta_invalida'} codigo */
   constructor(codigo, mensaje) {
     super(mensaje || codigo);
     this.name = 'ErrorIA';
@@ -54,12 +54,12 @@ export async function leerTagGemini(blob, opciones = {}) {
   return jsonDeRespuesta(await pedir(blob, 'tag', opciones));
 }
 
-async function pedir(blob, tipo, { token, fetchImpl = globalThis.fetch, espera = 20000 } = {}) {
+async function pedir(blob, tipo, { token, fetchImpl = globalThis.fetch, espera = 40000 } = {}) {
   if (!token) throw new ErrorIA('sin_sesion');
   if (globalThis.navigator?.onLine === false) throw new ErrorIA('sin_red');
   const body = JSON.stringify({ tipo, mimeType: blob.type || 'image/jpeg', data: await aBase64(blob) });
 
-  // Con mala señal en el mercado, no esperar demasiado: mejor pasar a la lectura del teléfono.
+  // El servidor reintenta y prueba otro modelo si Gemini está saturado: se le da tiempo, pero no infinito.
   const corte = new AbortController();
   const reloj = setTimeout(() => corte.abort(), espera);
   let res;
@@ -71,7 +71,7 @@ async function pedir(blob, tipo, { token, fetchImpl = globalThis.fetch, espera =
       signal: corte.signal,
     });
   } catch {
-    throw new ErrorIA('sin_red');
+    throw new ErrorIA(corte.signal.aborted ? 'demora' : 'sin_red');
   } finally {
     clearTimeout(reloj);
   }

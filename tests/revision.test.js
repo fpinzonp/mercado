@@ -35,7 +35,7 @@ test.each([
 });
 
 // I-2
-test('Gemini se corta a los segundos y cuenta como sin señal', async () => {
+test('Gemini se corta a los segundos y cuenta como demora', async () => {
   vi.useFakeTimers();
   // fetch que nunca responde salvo que lo aborten
   const fetchImpl = (url, init) => new Promise((_, rej) => init?.signal?.addEventListener('abort', () => rej(new DOMException('t', 'AbortError'))));
@@ -44,7 +44,7 @@ test('Gemini se corta a los segundos y cuenta como sin señal', async () => {
   p.then(() => { resultado = 'ok'; }, (e) => { resultado = e.codigo; });
   await vi.advanceTimersByTimeAsync(8001);
   vi.useRealTimers();
-  expect(resultado).toBe('sin_red');
+  expect(resultado).toBe('demora');
 });
 
 test('sin conexión no llama a Gemini', async () => {
