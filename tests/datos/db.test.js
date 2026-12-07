@@ -67,9 +67,3 @@ test('ajustes y registro de cambios', async () => {
   expect(await repo.leerAjuste('primerCambio')).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 });
 
-test('fotos se guardan y leen', async () => {
-  const repo = await nuevaDB();
-  const id = await repo.guardarFoto(new Blob(['hola'], { type: 'image/jpeg' }));
-  const b = await repo.leerFoto(id);
-  expect(await b.text()).toBe('hola');
-});

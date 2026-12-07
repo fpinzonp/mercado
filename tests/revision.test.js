@@ -25,7 +25,6 @@ async function conDatos() {
 // I-1
 test.each([
   [{ version: 1, mercados: [{ nombre: 'sin id' }] }],
-  [{ version: 1, fotos: [{ id: 'a', base64: '%%%' }] }],
   [{ version: 1, ofertas: [{ id: 'o', precioNormal: 1 }] }],
 ])('importar un respaldo dañado no borra nada (%#)', async (malo) => {
   const { repo } = await conDatos();
@@ -68,21 +67,6 @@ test('si compartir falla, el respaldo se descarga y se marca', async () => {
   expect(clic).toHaveBeenCalled();
   expect(await repo.leerAjuste('ultimoRespaldo')).toMatch(/^\d{4}/);
   clic.mockRestore();
-});
-
-// I-4
-test('cambiar la foto de una oferta borra la anterior; borrar mercado borra sus fotos; el respaldo solo lleva fotos usadas', async () => {
-  const { repo, d1, arroz } = await conDatos();
-  const f1 = await repo.guardarFoto(new Blob(['1']));
-  await repo.guardarOferta({ productoId: arroz.id, mercadoId: d1.id, tamano: 1000, precioNormal: 4500, fotoId: f1 }, hoy);
-  const f2 = await repo.guardarFoto(new Blob(['2']));
-  await repo.guardarOferta({ productoId: arroz.id, mercadoId: d1.id, tamano: 1000, precioNormal: 4600, fotoId: f2 }, hoy);
-  expect(await repo.leerFoto(f1)).toBeUndefined();
-  expect(await repo.leerFoto(f2)).toBeDefined();
-  await repo.guardarFoto(new Blob(['huerfana']));
-  expect((await exportarRespaldo(repo)).fotos.map((f) => f.id)).toEqual([f2]);
-  await repo.borrarMercado(d1.id);
-  expect(await repo.leerFoto(f2)).toBeUndefined();
 });
 
 // I-5

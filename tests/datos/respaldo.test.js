@@ -12,8 +12,7 @@ test('exportar, borrar e importar devuelve los mismos datos y sin la clave', asy
   await repo.guardarAjuste('geminiClave', 'SECRETA');
   const d1 = await repo.guardarMercado({ nombre: 'D1' });
   const arroz = await repo.guardarProducto({ nombre: 'Arroz', tipoUnidad: 'g' });
-  const fotoId = await repo.guardarFoto(new Blob([new Uint8Array([1, 2, 3, 250])], { type: 'image/jpeg' }));
-  await repo.guardarOferta({ productoId: arroz.id, mercadoId: d1.id, tamano: 1000, precioNormal: 4500, fotoId }, hoy);
+  await repo.guardarOferta({ productoId: arroz.id, mercadoId: d1.id, tamano: 1000, precioNormal: 4500 }, hoy);
   await repo.guardarItem({ productoId: arroz.id, cantidad: 2000 });
 
   const datos = await exportarRespaldo(repo);
@@ -27,9 +26,6 @@ test('exportar, borrar e importar devuelve los mismos datos y sin la clave', asy
   expect((await repo.listarMercados()).map((m) => m.nombre)).toEqual(['D1']);
   expect((await repo.ofertasPorProducto()).get(arroz.id)[0].precioNormal).toBe(4500);
   expect(await repo.listarItems()).toHaveLength(1);
-  const foto = await repo.leerFoto(fotoId);
-  expect([...new Uint8Array(await foto.arrayBuffer())]).toEqual([1, 2, 3, 250]);
-  expect(foto.type).toBe('image/jpeg');
 });
 
 test('importar un archivo ajeno falla con mensaje claro', async () => {

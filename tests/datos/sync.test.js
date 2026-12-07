@@ -14,7 +14,6 @@ afterEach(() => vi.restoreAllMocks());
 class NubeFalsa {
   constructor() {
     this.tablas = { mercados: new Map(), productos: new Map(), ofertas: new Map(), lista: new Map(), compras: new Map() };
-    this.fotos = new Map();
     this.reloj = 0;
     this.caida = false;
   }
@@ -40,8 +39,7 @@ class NubeFalsa {
     const filas = [...this.tablas[tabla].values()].filter((f) => f.modificado > (desde ?? 0));
     return { filas: structuredClone(filas), hasta: Math.max(desde ?? 0, ...filas.map((f) => f.modificado)) };
   }
-  async subirFoto(id, blob) { this.revisar(); this.fotos.set(id, blob); }
-  async bajarFoto(id) { this.revisar(); return this.fotos.get(id) ?? null; }
+  async borrarFotos() { this.revisar(); return 0; }
   vivos(tabla) { return [...this.tablas[tabla].values()].filter((f) => !f.borrado); }
 }
 
@@ -172,20 +170,6 @@ test('borrar en un dispositivo lo borra en el otro', async () => {
   await sincronizar(a, nube);
   await sincronizar(b, nube);
   expect(await b.listarItems()).toHaveLength(0);
-});
-
-test('las fotos de los precios viajan entre dispositivos', async () => {
-  const nube = new NubeFalsa();
-  const a = await nuevoRepo();
-  const b = await nuevoRepo();
-  const d1 = await a.guardarMercado({ nombre: 'D1' });
-  const arroz = await a.guardarProducto({ nombre: 'Arroz', tipoUnidad: 'g' });
-  const fotoId = await a.guardarFoto(new Blob([new Uint8Array([1, 2, 3])], { type: 'image/jpeg' }));
-  await a.guardarOferta({ productoId: arroz.id, mercadoId: d1.id, tamano: 1000, precioNormal: 4500, fotoId }, hoy);
-  await sincronizar(a, nube);
-  await sincronizar(b, nube);
-  const foto = await b.leerFoto(fotoId);
-  expect([...new Uint8Array(await foto.arrayBuffer())]).toEqual([1, 2, 3]);
 });
 
 test('normalizarNombre ignora mayúsculas, tildes y espacios de más', () => {

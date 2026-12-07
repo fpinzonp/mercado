@@ -41,7 +41,7 @@ async function pasoCuenta(raiz, ctx) {
   }
   raiz.append(h('section', { class: 'bienvenida' },
     h('h1', {}, 'Entra a Mercado'),
-    h('p', {}, 'Tu cuenta guarda tu lista, tus precios y tus fotos, y los mantiene iguales en todos tus dispositivos.'),
+    h('p', {}, 'Tu cuenta guarda tu lista y tus precios, y los mantiene iguales en todos tus dispositivos.'),
     formCuenta({
       nube,
       alEntrar: async () => {

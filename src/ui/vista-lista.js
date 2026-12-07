@@ -46,12 +46,9 @@ export function filaOferta(fila, { producto, mercado, soloPorDescuento, hoy, alT
   return li;
 }
 
-/** Foto y fecha del precio, con el botón para actualizarlo en ese mercado. */
-export async function verFoto(repo, oferta, mercado, ctx) {
-  const blob = await repo.leerFoto(oferta.fotoId);
+/** Fecha del precio, con el botón para actualizarlo en ese mercado. */
+export async function verPrecio(oferta, mercado, ctx) {
   const contenido = h('div', {},
-    blob ? h('img', { class: 'foto-previa', src: URL.createObjectURL(blob), alt: oferta.nombreReal || 'Foto del producto' })
-      : h('p', {}, 'Este precio no tiene foto.'),
     h('p', {}, `Actualizado el ${formatoDiaMes(oferta.actualizado)}.`),
   );
   const cerrar = abrirHoja(`${oferta.nombreReal || 'Producto'} en ${mercado?.nombre ?? ''}`, contenido);
@@ -165,7 +162,7 @@ function ofertasDe(comp, { producto, e, hoy, repo, ctx }) {
   if (!comp.filas.length) return null;
   const fila = (f) => filaOferta(f, {
     producto, mercado: e.mercadosPorId.get(f.oferta.mercadoId), soloPorDescuento: comp.soloPorDescuento, hoy,
-    alTocar: (o) => verFoto(repo, o, e.mercadosPorId.get(o.mercadoId), ctx),
+    alTocar: (o) => verPrecio(o, e.mercadosPorId.get(o.mercadoId), ctx),
   });
   const visibles = comp.filas.filter((f, i) => i === 0 || f.esMasBaratoHoy || (comp.soloPorDescuento && f.esMasBaratoNormal));
   const resto = comp.filas.filter((f) => !visibles.includes(f));

@@ -61,7 +61,7 @@ async function seccionCuenta(ctx) {
     const r = await ctx.sync?.correr();
     const sinSubir = await repo.db.count('pendientes');
     const cerrar = abrirHoja('¿Cerrar sesión?', h('div', {},
-      h('p', {}, 'Se borran la lista, los precios y las fotos de este teléfono. Siguen guardados en tu cuenta: al volver a entrar se bajan de nuevo.'),
+      h('p', {}, 'Se borran la lista y los precios de este teléfono. Siguen guardados en tu cuenta: al volver a entrar se bajan de nuevo.'),
       sinSubir ? h('p', { class: 'error' }, `Hay ${sinSubir} ${sinSubir === 1 ? 'cambio' : 'cambios'} sin subir${r?.sinRed ? ' (no hay señal)' : ''}. Si cierras sesión ahora se pierden.`) : null,
       h('button', {
         class: 'boton peligro',
@@ -155,7 +155,7 @@ export async function pintarAjustes(raiz, ctx) {
     h('section', { class: 'bloque' }, h('h2', {}, 'Mercados'), listaMercados, formNuevo),
     h('section', { class: 'bloque' },
       h('h2', {}, 'Respaldo'),
-      h('p', {}, 'Guarda una copia de tu lista, precios y fotos en Archivos o iCloud. Tus datos ya se guardan en la nube; esto es una copia extra.'),
+      h('p', {}, 'Guarda una copia de tu lista y tus precios en Archivos o iCloud. Tus datos ya se guardan en la nube; esto es una copia extra.'),
       h('button', { class: 'boton', onclick: async () => { if (await guardarRespaldo(repo)) aviso('Respaldo guardado'); } }, 'Exportar respaldo'),
       h('label', { class: 'boton secundario', for: 'importar' }, 'Importar respaldo'), archivo,
     ),

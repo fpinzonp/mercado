@@ -2,27 +2,10 @@ import { diasEntre, hoyLocal } from '../logica/fechas.js';
 
 const DIAS_RECORDATORIO = 14;
 
-const aBase64 = (buf) => {
-  const bytes = new Uint8Array(buf);
-  let bin = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(bin);
-};
-const deBase64 = (s) => {
-  const bin = atob(s);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  return bytes.buffer;
-};
-
 /** Todo menos los ajustes (la clave de Gemini nunca sale del teléfono). */
 export async function exportarRespaldo(repo) {
   const { db } = repo;
-  const ofertas = await db.getAll('ofertas');
-  const usadas = new Set(ofertas.map((o) => o.fotoId).filter(Boolean));
-  const fotos = (await db.getAll('fotos'))
-    .filter((f) => usadas.has(f.id))
-    .map((f) => ({ id: f.id, tipo: f.tipo, base64: aBase64(f.datos) }));
+  const ofertas = (await db.getAll('ofertas')).map(({ fotoId, ...o }) => o);
   return {
     version: 1,
     exportado: hoyLocal(),
@@ -31,7 +14,6 @@ export async function exportarRespaldo(repo) {
     ofertas,
     lista: await db.getAll('lista'),
     compras: await db.getAll('compras'),
-    fotos,
   };
 }
 
@@ -49,20 +31,14 @@ function prepararRespaldo(datos) {
   }
   if (!r.ofertas.every((o) => o.productoId && o.mercadoId)) throw new Error(NO_ES_RESPALDO);
   if (!r.lista.every((i) => i.productoId)) throw new Error(NO_ES_RESPALDO);
-  try {
-    r.fotos = (datos.fotos ?? []).map((f) => {
-      if (!tieneId(f) || typeof f.base64 !== 'string') throw new Error();
-      return { id: f.id, tipo: f.tipo || 'image/jpeg', datos: deBase64(f.base64) };
-    });
-  } catch {
-    throw new Error(NO_ES_RESPALDO);
-  }
+  // Los respaldos viejos traen fotos: ya no se usan, se ignoran.
+  r.ofertas = r.ofertas.map(({ fotoId, ...o }) => o);
   return r;
 }
 
 export async function importarRespaldo(repo, datos) {
   const listo = prepararRespaldo(datos);
-  const almacenes = ['mercados', 'productos', 'ofertas', 'lista', 'compras', 'fotos'];
+  const almacenes = ['mercados', 'productos', 'ofertas', 'lista', 'compras'];
   const conSync = ['mercados', 'productos', 'ofertas', 'lista', 'compras'];
   const tx = repo.db.transaction([...almacenes, 'pendientes'], 'readwrite');
   const ahora = Date.now();

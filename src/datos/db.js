@@ -18,7 +18,7 @@ const nuevoId = () => {
 
 /**
  * Abre la base local y devuelve el repositorio.
- * Las fotos se guardan como ArrayBuffer (+ tipo) porque Safari ha tenido problemas guardando Blobs.
+ * El almacén 'fotos' queda solo por compatibilidad: las fotos ya no se guardan (ver quitarFotos).
  */
 export async function abrirDB(nombre = 'mercado') {
   const db = await openDB(nombre, VERSION, {
@@ -121,24 +121,25 @@ export async function abrirDB(nombre = 'mercado') {
     async guardarOferta(parcial, hoy = hoyLocal()) {
       const anterior = await db.getFromIndex('ofertas', 'porProductoMercado', [parcial.productoId, parcial.mercadoId]);
       const r = fusionarOferta(anterior, parcial, hoy);
+      delete r.fotoId; // las fotos ya no se guardan: solo se usan para leer los datos
       r.id = anterior?.id ?? nuevoId();
       r.actualizadoEn = Date.now();
       await db.put('ofertas', r);
       await pendiente('ofertas', r.id);
-      if (anterior?.fotoId && anterior.fotoId !== r.fotoId) await db.delete('fotos', anterior.fotoId);
+      if (anterior?.fotoId) await db.delete('fotos', anterior.fotoId);
       await marcarCambio();
       return r;
     },
 
-    // Fotos
-    async guardarFoto(blob) {
-      const id = nuevoId();
-      await db.put('fotos', { id, datos: await blob.arrayBuffer(), tipo: blob.type || 'image/jpeg' });
-      return id;
-    },
-    async leerFoto(id) {
-      const r = id ? await db.get('fotos', id) : undefined;
-      return r ? new Blob([r.datos], { type: r.tipo }) : undefined;
+    /** Las fotos ya no se guardan: borra las de versiones anteriores y quita la referencia de cada precio. */
+    async quitarFotos() {
+      await db.clear('fotos');
+      for (const o of await db.getAll('ofertas')) {
+        if (!('fotoId' in o)) continue;
+        const { fotoId, ...resto } = o;
+        await db.put('ofertas', { ...resto, actualizadoEn: Date.now() });
+        await pendiente('ofertas', o.id);
+      }
     },
 
     // Lista

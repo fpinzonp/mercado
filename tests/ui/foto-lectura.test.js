@@ -33,13 +33,13 @@ test('la foto del tag va a la IA en alta resolución (1600 px)', async () => {
   expect(await leerTag.mock.calls[0][0].text()).toBe('lado-1600');
 });
 
-test('la foto del producto: a la IA va la grande y se guarda la pequeña', async () => {
+test('la foto del producto va a la IA en alta resolución y no se guarda', async () => {
   const leerProducto = vi.fn(async () => ({ fuente: 'gemini', nombre: 'Arroz Diana', tamano: 500, unidad: 'g' }));
   const { raiz, reducirImagen } = await pantalla({ leerProducto });
   subir(raiz, '#foto');
   await vi.waitFor(() => expect(leerProducto).toHaveBeenCalled());
   expect(await leerProducto.mock.calls[0][0].text()).toBe('lado-1600');
-  expect(reducirImagen.mock.calls.some(([, lado]) => lado === undefined || lado === 800)).toBe(true);
+  expect(reducirImagen.mock.calls.every(([, lado]) => lado === 1600)).toBe(true);
 });
 
 test('si la foto del tag no dio ningún dato, lo dice claro y explica cómo tomarla', async () => {

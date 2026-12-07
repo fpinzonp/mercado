@@ -7,7 +7,7 @@ import { normalizarNombre } from '../logica/nombres.js';
  * Regla de conflictos: por registro gana el cambio más reciente (actualizadoEn).
  *
  * `nube` implementa: subir(tabla, filas) → {rechazados: id[]}, bajar(tabla, desde) → {filas, hasta},
- * subirFoto(id, blob), bajarFoto(id) → Blob|null. Ver remoto-supabase.js.
+ * borrarFotos() → cuántas borró (limpieza única de las fotos de versiones anteriores). Ver remoto-supabase.js.
  */
 const enCurso = new WeakMap();
 
@@ -43,8 +43,10 @@ async function hacer(repo, nube) {
     await unirRepetidos(repo, alias);
     await repo.guardarAjuste('syncAlias', alias);
 
+    const fotosPendientes = !(await repo.leerAjuste('fotosBorradas'));
+    if (fotosPendientes) await repo.quitarFotos(); // antes de subir: la nube recibe los precios ya sin foto
     for (const tabla of TABLAS_SYNC) if (!faltan.has(tabla)) cuenta.subidos += await subirTabla(repo, nube, tabla);
-    await bajarFotos(repo, nube);
+    if (fotosPendientes) await borrarFotosNube(repo, nube);
 
     await repo.guardarAjuste('syncDesde', desde);
     await repo.guardarAjuste('syncInicial', true);
@@ -84,6 +86,7 @@ async function aplicar(repo, tabla, f, alias) {
   }
 
   let r = { ...f.datos, id: f.id, actualizadoEn: f.actualizado_en };
+  delete r.fotoId; // un teléfono con la versión anterior aún puede mandar la referencia: las fotos ya no se usan
   let reescrito = false;
   for (const campo of ['productoId', 'mercadoId', 'compradoEn']) {
     if (['ofertas', 'lista', 'compras'].includes(tabla) && r[campo] && alias[r[campo]]) {
@@ -221,7 +224,6 @@ async function subirTabla(repo, nube, tabla) {
   for (const p of pendientes) {
     const rec = await db.get(tabla, p.id);
     if (rec) {
-      if (tabla === 'ofertas' && rec.fotoId) await subirFoto(repo, nube, rec.fotoId);
       filas.push({
         id: p.id, datos: rec, actualizado_en: rec.actualizadoEn ?? 0, borrado: false,
         ...(tabla === 'productos' ? { nombre_normalizado: normalizarNombre(rec.nombre) } : {}),
@@ -249,29 +251,14 @@ async function subirTabla(repo, nube, tabla) {
   return subidos;
 }
 
-async function subirFoto(repo, nube, fotoId) {
-  const subidas = new Set((await repo.leerAjuste('fotosSubidas')) ?? []);
-  if (subidas.has(fotoId)) return;
-  const blob = await repo.leerFoto(fotoId);
-  if (!blob) return;
-  await nube.subirFoto(fotoId, blob);
-  subidas.add(fotoId);
-  await repo.guardarAjuste('fotosSubidas', [...subidas]);
-}
-
-async function bajarFotos(repo, nube) {
-  const { db } = repo;
-  const subidas = new Set((await repo.leerAjuste('fotosSubidas')) ?? []);
-  for (const o of await db.getAll('ofertas')) {
-    if (!o.fotoId || (await db.getKey('fotos', o.fotoId))) continue;
-    try {
-      const blob = await nube.bajarFoto(o.fotoId);
-      if (!blob) continue;
-      await db.put('fotos', { id: o.fotoId, datos: await blob.arrayBuffer(), tipo: blob.type || 'image/jpeg' });
-      subidas.add(o.fotoId);
-    } catch (e) {
-      if (esSinRed(e)) throw e;
-    }
+/** Una sola vez por teléfono: borra las fotos que versiones anteriores subieron. Si falla, se reintenta la próxima vez. */
+async function borrarFotosNube(repo, nube) {
+  try {
+    await nube.borrarFotos?.();
+  } catch (e) {
+    if (esSinRed(e)) throw e;
+    return;
   }
-  await repo.guardarAjuste('fotosSubidas', [...subidas]);
+  await repo.guardarAjuste('fotosSubidas', null);
+  await repo.guardarAjuste('fotosBorradas', true);
 }

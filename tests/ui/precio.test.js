@@ -48,7 +48,7 @@ test('foto leída por Gemini + precio con descuento en %', async () => {
   await vi.waitFor(() => expect(ctx.ir).toHaveBeenCalledWith('#/lista'));
   const [o] = (await repo.ofertasPorProducto()).get(arroz.id);
   expect(o).toMatchObject({ mercadoId: d1.id, nombreReal: 'Arroz Diana', tamano: 1000, precioNormal: 4500, precioDescuento: 3600 });
-  expect(o.fotoId).toBeTruthy();
+  expect(o.fotoId).toBeUndefined(); // la foto solo se usa para leer
 });
 
 test('precio vacío no guarda y muestra error', async () => {

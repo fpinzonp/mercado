@@ -74,18 +74,21 @@ export function crearNube(sb = createClient(SUPABASE_URL, SUPABASE_CLAVE, {
       const hasta = filas.reduce((m, f) => (!m || f.modificado > m ? f.modificado : m), desde ?? null);
       return { filas, hasta };
     },
-    async subirFoto(id, blob) {
-      const { error } = await sb.storage.from('fotos')
-        .upload(`${await carpeta()}/${id}`, blob, { upsert: true, contentType: blob.type || 'image/jpeg' });
-      if (error) throw errorDe(error);
-    },
-    async bajarFoto(id) {
-      const { data, error } = await sb.storage.from('fotos').download(`${await carpeta()}/${id}`);
-      if (error) {
-        if (/not.?found|404/i.test(`${error.message} ${error.statusCode ?? ''}`)) return null;
-        throw errorDe(error);
+    /** Borra todas las fotos de la carpeta del usuario (las versiones anteriores las subían). */
+    async borrarFotos() {
+      const dir = await carpeta();
+      let total = 0;
+      for (;;) {
+        const { data, error } = await sb.storage.from('fotos').list(dir, { limit: 100 });
+        if (error) throw errorDe(error);
+        const rutas = (data ?? []).filter((f) => f.name && f.id !== null).map((f) => `${dir}/${f.name}`);
+        if (!rutas.length) return total;
+        const { data: borradas, error: e2 } = await sb.storage.from('fotos').remove(rutas);
+        if (e2) throw errorDe(e2);
+        // Sin permiso, Supabase no da error: solo no borra. Se corta para no quedar en un ciclo.
+        if (!borradas?.length) throw new Error('No se pudieron borrar las fotos de la nube');
+        total += borradas.length;
       }
-      return data;
     },
   };
 }

@@ -33,7 +33,6 @@ export async function pintarPrecio(raiz, ctx, params = []) {
   }
   const volverA = esNuevo ? '#/productos' : ['#/comprar', '#/productos'].find((r) => ctx.rutaAnterior?.startsWith(r)) ?? '#/lista';
   const ofertas = esNuevo ? [] : e.ofertasPorProducto.get(producto.id) ?? [];
-  let foto = null;
 
   // Mercado
   // #/precio/<producto>/<mercado>: abre directo en ese mercado (para actualizar un precio).
@@ -46,7 +45,6 @@ export async function pintarPrecio(raiz, ctx, params = []) {
   // Foto
   const inputFoto = h('input', { type: 'file', accept: 'image/*', id: 'foto', class: 'oculto' });
   const inputTag = h('input', { type: 'file', accept: 'image/*', id: 'foto-tag', class: 'oculto' });
-  const previa = h('img', { class: 'foto-previa', alt: 'Foto del producto', hidden: true });
   const estadoLectura = h('p', { class: 'leyendo', role: 'status' });
   // Resultado de leer una foto: visible y, si algo salió mal, resaltado y a la vista.
   const avisar = (texto, alerta = false) => {
@@ -258,12 +256,8 @@ export async function pintarPrecio(raiz, ctx, params = []) {
     editado.tamano = false;
     avisar('Leyendo etiqueta…');
     try {
+      // La foto solo se usa para leer los datos; no se guarda.
       const grande = await reducirImagen(file, LADO_LECTURA, CALIDAD_LECTURA);
-      foto = await reducirImagen(file);
-      if (typeof URL.createObjectURL === 'function') {
-        previa.src = URL.createObjectURL(foto);
-        previa.hidden = false;
-      }
       const token = await tokenIA();
       const r = await leerProducto(grande, { token });
       avisar(r.aviso ?? (r.fuente === 'gemini' ? 'Leído con IA: revisa y corrige si hace falta.' : ''), Boolean(r.aviso));
@@ -312,7 +306,7 @@ export async function pintarPrecio(raiz, ctx, params = []) {
     ),
     inputFoto, inputTag,
     h('p', { class: 'ayuda' }, `Con la foto del tag basta: lee nombre, tamaño, precio y promoción. ${COMO_TOMAR} La del producto sirve si el tag no trae el nombre. Puedes tomarlas o elegirlas de tu galería.`),
-    previa, estadoLectura, palabras,
+    estadoLectura, palabras,
     nombre.nodo, selectorTipo, notaTipo, tipoError, tamano.nodo, precio.nodo,
     h('label', { class: 'interruptor', for: 'tiene-descuento' }, tieneDesc, 'Tiene descuento'),
     zonaDesc,
@@ -349,15 +343,12 @@ export async function pintarPrecio(raiz, ctx, params = []) {
     }
     guardando = true;
     if (vTamano.tipo !== prod.tipoUnidad) await repo.guardarProducto({ ...prod, tipoUnidad: vTamano.tipo });
-    const anterior = (e.ofertasPorProducto.get(prod.id) ?? []).find((x) => x.mercadoId === selMercado.value);
-    const fotoId = foto ? await repo.guardarFoto(foto) : anterior?.fotoId;
     await repo.guardarOferta({
       productoId: prod.id,
       mercadoId: selMercado.value,
       nombreReal: vNombre,
       tamano: vTamano.tamano,
       precioNormal: vPrecio,
-      ...(fotoId ? { fotoId } : {}),
       precioDescuento: desc.valor,
       detalleDescuento: desc.valor ? detalle.input.value.trim() || null : null,
       descuentoHasta: desc.valor ? hasta.input.value || null : null,
