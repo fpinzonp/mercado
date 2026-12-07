@@ -3,3 +3,7 @@ dist
 .superpowers
 public/tesseract/*
 !public/tesseract/spa.traineddata.gz
+
+# Claves y fotos de prueba: nunca al repositorio
+.env*
+pruebas-ia/
