@@ -71,19 +71,29 @@ Deno.serve(async (req) => {
     generationConfig: { responseMimeType: 'application/json', temperature: 0 },
   });
 
+  // Modelos Flash-Lite: en una prueba con un tag real (dic. 2026) leyeron todo bien en ~2 s, mientras que los
+  // Flash completos del plan gratis respondían 503 o no respondían en 45 s.
   // Gemini gratis a veces responde 503 (sobrecargado) o 500: se reintenta y, si sigue, se prueba otro modelo.
   // GEMINI_MODELS (opcional) = lista separada por comas, en orden de preferencia.
-  const modelos = (Deno.env.get('GEMINI_MODELS') ?? Deno.env.get('GEMINI_MODEL') ?? 'gemini-flash-latest,gemini-flash-lite-latest')
+  const modelos = (Deno.env.get('GEMINI_MODELS') ?? Deno.env.get('GEMINI_MODEL') ?? 'gemini-flash-lite-latest,gemini-3.1-flash-lite')
     .split(',').map((m) => m.trim()).filter(Boolean);
   const intentos = modelos.flatMap((m, i) => (i === 0 ? [m, m] : [m]));
   let ultimo = 0;
   for (const [i, modelo] of intentos.entries()) {
     if (i > 0) await new Promise((r) => setTimeout(r, 700));
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': clave },
-      body: cuerpo,
-    });
+    // Un modelo colgado no debe gastar toda la espera del teléfono (40 s): a los 12 s se pasa al siguiente.
+    let r: Response;
+    try {
+      r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': clave },
+        body: cuerpo,
+        signal: AbortSignal.timeout(12_000),
+      });
+    } catch {
+      ultimo = 504;
+      continue;
+    }
     if (r.ok) return new Response(await r.text(), { status: 200, headers: { ...h, 'Content-Type': 'application/json' } });
     ultimo = r.status;
     await r.body?.cancel();

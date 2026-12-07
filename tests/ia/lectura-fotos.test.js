@@ -65,3 +65,11 @@ test('producto: si la IA se demora, avisa la causa', async () => {
   });
   expect(r.aviso).toMatch(/demoró/i);
 });
+
+test('si todos los modelos se cuelgan en el servidor (504), avisa que Gemini está saturado', async () => {
+  const r = await leerTag(blob(), { token: 't', hoy: '2026-12-06' }, {
+    gemini: async () => { throw new ErrorIA('respuesta_invalida', 'Gemini respondió 504'); },
+    ocr: ocrVacio,
+  });
+  expect(r.aviso).toMatch(/saturado/i);
+});

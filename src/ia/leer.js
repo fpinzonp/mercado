@@ -15,7 +15,7 @@ const AVISOS = {
 const SIN_DATOS = 'La IA no encontró datos en la foto; probé con la lectura del teléfono.';
 const algoLeido = (r) => Boolean(r.nombre || r.precioNormal || r.precioDescuento || r.porcentaje || r.tamano);
 const avisoDe = (e) => {
-  if (e?.codigo === 'respuesta_invalida' && / 50[03]$/.test(e.message)) {
+  if (e?.codigo === 'respuesta_invalida' && / 50[034]$/.test(e.message)) {
     return 'Gemini está saturado en este momento; usé la lectura del teléfono. Inténtalo de nuevo en un rato.';
   }
   if (e?.codigo === 'respuesta_invalida' && /\d{3}/.test(e.message)) return `La lectura con IA falló (${e.message}); usé la lectura del teléfono.`;
